@@ -10,12 +10,16 @@ import matplotlib.pyplot as plt
 def load_image(path):
     img = imageio.imread(path)
 
-    # convert to grayscale if needed
+    # Convert to grayscale if needed
     if len(img.shape) == 3:
         img = img[:, :, 0]
 
-    # threshold (adjust if needed)
-    walkable = img < 128
+    # Determine walkable pixels (auto-threshold)
+    if np.mean(img) > 127:
+        walkable = img < 128
+    else:
+        walkable = img > 128
+
     return img, walkable
 
 
@@ -58,9 +62,14 @@ def path_exists(universe, start_x, start_y, end_x, end_y):
 
 
 # -----------------------------------
-# FIND PATH
+# FIND PATH (FOR VISUALIZATION)
 # -----------------------------------
 def find_path(universe, start, end):
+    if not is_valid(universe, start[0], start[1]):
+        return None
+    if not is_valid(universe, end[0], end[1]):
+        return None
+
     queue = deque([(start, [start])])
     visited = set([start])
 
@@ -85,23 +94,23 @@ def find_path(universe, start, end):
 # -----------------------------------
 # SAVE PATH IMAGE
 # -----------------------------------
-def save_path_image(image, path, filename):
+def save_path(image, path, filename="output_path.png"):
     vis = image.copy()
 
     for (x, y) in path:
-        vis[y][x] = 128
+        vis[y][x] = 128  # mark path
 
     plt.imsave(filename, vis, cmap='gray')
 
 
 # -----------------------------------
-# FIND CONNECTED COMPONENT (NO SIZE LIMIT)
+# FIND CONNECTED COMPONENT
+# (Guarantees valid start/end)
 # -----------------------------------
 def get_connected_component(universe):
     rows, cols = universe.shape
     visited = set()
-
-    directions = [(1,0), (-1,0), (0,1), (0,-1)]
+    directions = [(1, 0), (-1, 0), (0, 1), (0, -1)]
 
     for y in range(rows):
         for x in range(cols):
@@ -116,24 +125,41 @@ def get_connected_component(universe):
 
                     for dx, dy in directions:
                         nx, ny = cx + dx, cy + dy
+
                         if (0 <= nx < cols and 0 <= ny < rows and
-                            universe[ny][nx] and (nx, ny) not in visited):
+                                universe[ny][nx] and (nx, ny) not in visited):
 
                             queue.append((nx, ny))
                             visited.add((nx, ny))
                             component.append((nx, ny))
 
-                return component  # no size restriction
+                return component
 
     return None
+
+
+# -----------------------------------
+# TWO NON-INTERSECTING PATHS (BONUS)
+# -----------------------------------
+def find_two_paths(universe, start1, end1, start2, end2):
+    path1 = find_path(universe, start1, end1)
+    if not path1:
+        return None, None
+
+    temp = universe.copy()
+    for (x, y) in path1:
+        temp[y][x] = False
+
+    path2 = find_path(temp, start2, end2)
+    return path1, path2
 
 
 # -----------------------------------
 # MAIN
 # -----------------------------------
 if __name__ == "__main__":
-    # 👉 CHANGE IMAGE HERE
-    img, walkable = load_image("bars.png")  # or "polygons.png"
+    # Use bars.png for reliable demo
+    img, walkable = load_image("bars.png")
 
     component = get_connected_component(walkable)
 
@@ -151,5 +177,20 @@ if __name__ == "__main__":
         if result:
             path = find_path(walkable, start, end)
             if path:
-                save_path_image(img, path, "output_path.png")
+                save_path(img, path)
                 print("Saved: output_path.png")
+
+    # Optional two-path demo (commented)
+    """
+    start1 = component[0]
+    end1 = component[len(component)//2]
+    start2 = component[10]
+    end2 = component[-1]
+
+    path1, path2 = find_two_paths(walkable, start1, end1, start2, end2)
+
+    if path1 and path2:
+        print("Two non-intersecting paths found")
+    else:
+        print("Could not find two paths")
+    """
